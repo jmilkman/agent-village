@@ -5,6 +5,11 @@ Each house is a group of agents. Agents that are working walk out to their house
 idle agents wait at home. The sidebar shows every session, what it's doing, and lets you
 reply, stop, focus, or remove it.
 
+![Agent Village: slimes for working agents in pens below their houses, one waiting beside the player, and a sidebar with the sessions and a conversation](docs/screenshot.png)
+
+*Example sessions. Art: [Mystic Woods](https://game-endeavor.itch.io/mystic-woods) by Game Endeavor
+and [Cute Fantasy](https://kenmi-art.itch.io/cute-fantasy-rpg) by Kenmi.*
+
 ## Set it up
 
 You need Linux or WSL, Node 20+, `unzip`, [Herdr](https://herdr.dev) and Claude Code.
