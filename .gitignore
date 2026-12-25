@@ -1,0 +1,7 @@
+# Sprite packs are for non-commercial use and can't be redistributed: never commit them.
+assets/
+data/
+node_modules/
+# Your own settings
+village.local.json
+.claude/

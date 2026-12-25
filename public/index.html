@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Village</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='3' y='7' width='10' height='8' fill='%23ead6a6'/><path d='M1 8 8 2l7 6z' fill='%236fb0bd'/><rect x='7' y='10' width='3' height='5' fill='%238e5a34'/></svg>">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="title"><b>Village</b> <span id="summary">connecting…</span></div>
+    <div class="top-actions">
+      <button id="btn-alerts" class="btn" title="Get a notification when an agent needs you or finishes" hidden>Alerts off</button>
+      <button id="btn-list" class="btn" title="Switch between the village and a list (L)">List view</button>
+      <button id="btn-full" class="btn">Full screen</button>
+      <button id="btn-keys" class="btn" title="Keyboard shortcuts (?)">?</button>
+    </div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main class="layout">
+    <section class="map-wrap" id="map-wrap">
+      <canvas id="map"></canvas>
+      <div id="list" class="list" hidden>
+        <div class="lv-bar">
+          <input id="list-filter" type="search" placeholder="Filter by name, house, folder or task…   ( / )" autocomplete="off" spellcheck="false">
+          <span id="list-count" class="muted"></span>
+        </div>
+        <div id="list-body"></div>
+      </div>
+    </section>
+    <aside class="side">
+      <div class="panel sessions">
+        <div class="panel-head"><span class="caps">Sessions</span><span id="count" class="badge">0</span></div>
+        <div id="sessions" class="session-list"></div>
+      </div>
+      <div class="panel detail">
+        <nav class="tabs">
+          <button data-tab="inspector" class="tab active">Inspector</button>
+          <button data-tab="activity" class="tab">Activity</button>
+          <button data-tab="new" class="tab">+ New</button>
+        </nav>
+        <div id="tab-inspector" class="tab-body"></div>
+        <div id="tab-activity" class="tab-body" hidden></div>
+        <div id="tab-new" class="tab-body" hidden>
+          <form id="new-form" class="new-form">
+            <label>House <select name="house" id="new-house"></select></label>
+            <label>Name <input name="name" placeholder="e.g. counter" autocomplete="off"></label>
+            <label>Folder <input name="cwd" id="new-cwd" placeholder="" autocomplete="off"></label>
+            <label>First prompt <textarea name="prompt" rows="4" placeholder="What should this agent do?"></textarea></label>
+            <div class="row"><button class="btn primary" type="submit">Start agent</button><span id="new-status" class="muted"></span></div>
+          </form>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <div id="toast" class="toast" hidden></div>
+  <div id="keys" class="keys" hidden></div>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

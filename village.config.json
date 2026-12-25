@@ -1,0 +1,10 @@
+{
+  "port": 4777,
+  "assetZip": "~/Downloads/mystic_woods_free_2.2.zip",
+  "houseZip": "~/Downloads/Cute_Fantasy_Free.zip",
+  "herdrWorkspace": "agents",
+  "houses": [
+    { "name": "Notes",  "match": ["/notes"], "dir": "~/projects/notes", "roof": "#e2b93b" },
+    { "name": "Others", "match": [],         "dir": "~/projects",       "roof": "#6fb0bd" }
+  ]
+}
