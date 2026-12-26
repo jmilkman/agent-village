@@ -28,7 +28,7 @@ button, input, select, textarea { font: inherit; color: inherit }
 .lv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
 .lv-head .lv-seen { margin-left: auto }
 /* filter bar stays pinned at the top while the list scrolls */
-.lv-bar { display: flex; align-items: center; gap: 10px; position: sticky; top: -18px; margin: -18px -20px -8px; padding: 14px 20px 10px; background: var(--panel); z-index: 1 }
+.lv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: sticky; top: -18px; margin: -18px -20px -8px; padding: 14px 20px 10px; background: var(--panel); z-index: 1 }
 .lv-bar input { flex: 1; max-width: 520px; background: #1b1c1f; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; color: var(--text) }
 .lv-bar input:focus { outline: none; border-color: #5a6b8a }
 #list-body { display: flex; flex-direction: column; gap: 22px }
@@ -47,9 +47,10 @@ button, input, select, textarea { font: inherit; color: inherit }
 .lv-row.sel { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold) }
 .lv-dot { width: 10px; height: 10px; border-radius: 50%; background: #5a5d66 }
 .lv-row.working .lv-dot { background: var(--blue); box-shadow: 0 0 0 3px rgba(110,168,255,.18) }
-.lv-row.blocked .lv-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(255,107,91,.2) }
+.lv-row.blocked .lv-dot, .lv-row.failed .lv-dot { background: var(--red); box-shadow: 0 0 0 3px rgba(255,107,91,.2) }
 .lv-row.done .lv-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(111,207,127,.18) }
 .lv-row.done { border-left: 3px solid var(--green); padding-left: 12px }
+.lv-row.failed { border-left: 3px solid var(--red); padding-left: 12px }
 .lv-name { font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .lv-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px }
 .lv-path { font-family: var(--mono); font-size: 11.5px; color: var(--dim) }
@@ -62,7 +63,7 @@ button, input, select, textarea { font: inherit; color: inherit }
 .lv-none { color: var(--dim) }
 .lv-helpers { font-size: 12px; color: #9ee09a; margin-top: 2px }
 .lv-time { display: flex; flex-direction: column; align-items: flex-end; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
-.lv-time .st-blocked, .lv-time .st-working, .lv-time .st-done { font-weight: 600 }
+.lv-time .st-blocked, .lv-time .st-failed, .lv-time .st-working, .lv-time .st-done { font-weight: 600 }
 @media (max-width: 700px) { .lv-row { grid-template-columns: 10px minmax(0, 1fr) auto } .lv-doing { display: none } }
 .side { width: 430px; flex: none; display: flex; flex-direction: column; gap: 12px; min-height: 0 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px }
@@ -72,12 +73,12 @@ button, input, select, textarea { font: inherit; color: inherit }
 .session-list { display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow: auto }
 .card { background: var(--card); border: 1px solid var(--line); border-left: 3px solid #5a5d66; border-radius: 6px; padding: 7px 10px; cursor: pointer }
 .card:hover { background: var(--card-hi) }
-.card.working { border-left-color: var(--blue) } .card.blocked { border-left-color: var(--red) } .card.done { border-left-color: var(--green) }
+.card.working { border-left-color: var(--blue) } .card.blocked, .card.failed { border-left-color: var(--red) } .card.done { border-left-color: var(--green) }
 .card.sel { border: 2px solid var(--gold); border-left-width: 3px; padding: 6px 9px }
 .card .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .card .meta { font-size: 12.5px; color: var(--muted) }
 .card .tool { font-size: 12.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.st-working { color: var(--blue) } .st-blocked { color: var(--red) } .st-done { color: var(--green) }
+.st-working { color: var(--blue) } .st-blocked, .st-failed { color: var(--red) } .st-done { color: var(--green) }
 .empty { color: var(--dim); font-size: 13px; padding: 6px 2px }
 .subagents { margin: 0 0 10px; display: flex; flex-direction: column; gap: 3px }
 .subagents .caps { font-size: 11px; margin-bottom: 2px }
@@ -162,3 +163,16 @@ button, input, select, textarea { font: inherit; color: inherit }
   .map-wrap { min-height: 55vh }
   .side { width: 100% }
 }
+/* Status filter chips: All · Needs attention · In progress · Completed · Idle */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100% }
+.chips:empty { display: none }
+.chips.small { margin-bottom: 8px; gap: 5px }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: #1b1c1f; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; color: var(--muted); cursor: pointer }
+.chips.small .chip { padding: 2px 8px; font-size: 12px }
+.chip:hover { background: var(--card-hi); color: var(--text) }
+.chip-n { font-size: 11px; font-variant-numeric: tabular-nums; opacity: .8 }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5a5d66 }
+.chip-all::before { display: none }
+.chip-attention::before { background: var(--red) } .chip-progress::before { background: var(--blue) } .chip-completed::before { background: var(--green) }
+.chip.on { color: var(--text); border-color: #7a7d86; background: #2c2d32 }
+.chip-attention.on { border-color: var(--red) } .chip-progress.on { border-color: var(--blue) } .chip-completed.on { border-color: var(--green) }

@@ -135,6 +135,7 @@ let prevAgents = null   // pane -> { status, completed } from the last state, to
 function alertFor(a, prev) {
   if (!prev) return null
   if (a.status === 'blocked' && prev.status !== 'blocked') return `${a.name} needs you` + (a.summary ? `: ${a.summary}` : '')
+  if (a.status === 'failed' && prev.status !== 'failed') return `${a.name} ${a.bgState === 'crashed' ? 'crashed' : 'ran into a problem'}`
   if (a.completed && !prev.completed) return `${a.name} finished` + (a.summary ? `: ${a.summary}` : '')
   return null
 }
@@ -213,18 +214,39 @@ function select(pane) {
 
 // ---------- rendering ----------
 
-const statusWord = a => a.status === 'working' ? 'working' : a.status === 'blocked' ? 'needs you' : a.completed ? 'completed' : a.status === 'unknown' ? 'unknown' : 'idle at home'
-const order = a => (a.status === 'blocked' ? 0 : a.status === 'working' ? 1 : a.completed ? 2 : 3)
+const statusWord = a => a.status === 'working' ? 'in progress' : a.status === 'blocked' ? 'needs you'
+  : a.status === 'failed' ? (a.bgState === 'crashed' ? 'crashed' : 'failed')
+  : a.completed ? 'completed' : a.status === 'unknown' ? 'unknown' : 'idle at home'
+// Status groups, in list order. "Needs attention" is anything waiting on you:
+// a question to answer, or a session that failed or crashed.
+const GROUPS = [['attention', 'Needs attention'], ['progress', 'In progress'], ['completed', 'Completed'], ['idle', 'Idle']]
+const needsAttention = a => a.status === 'blocked' || a.status === 'failed'
+const groupOf = a => needsAttention(a) ? 'attention' : a.status === 'working' ? 'progress' : a.completed ? 'completed' : 'idle'
+const order = a => GROUPS.findIndex(([k]) => k === groupOf(a)) * 2 + (a.status === 'failed' ? 1 : 0)   // questions before failures
 // Status class for colouring: completed agents show green
-const stClass = a => a.status !== 'working' && a.status !== 'blocked' && a.completed ? 'done' : a.status
+const stClass = a => a.status !== 'working' && !needsAttention(a) && a.completed ? 'done' : a.status
+// Status filter chips (List view and the Sessions panel share one choice)
+let statusFilter = store.get('statusFilter', 'all')
+if (statusFilter !== 'all' && !GROUPS.some(([k]) => k === statusFilter)) statusFilter = 'all'
+const byStatus = list => statusFilter === 'all' ? list : list.filter(a => groupOf(a) === statusFilter)
+function chipsHTML(list) {
+  const n = k => list.filter(a => groupOf(a) === k).length
+  return [['all', 'All', list.length], ...GROUPS.map(([k, t]) => [k, t, n(k)])].map(([k, t, c]) =>
+    `<button class="chip chip-${k} ${statusFilter === k ? 'on' : ''}" data-status="${k}" aria-pressed="${statusFilter === k}">${t}<span class="chip-n">${c}</span></button>`).join('')
+}
+function setStatusFilter(k) {
+  statusFilter = statusFilter === k && k !== 'all' ? 'all' : k   // clicking the active chip clears it
+  store.set('statusFilter', statusFilter)
+  renderSessions(); renderList()
+}
 
 function renderTop() {
   const s = state.stats || {}
   $('#summary').textContent = `${s.running ?? 0} / ${s.total ?? 0} running · ${s.finishedToday ?? 0} finished today`
   $('#count').textContent = state.agents.length
   // Tab title counts what wants your attention: agents that need you, and unseen results
-  const need = state.agents.filter(a => a.status === 'blocked').length
-  const fresh = state.agents.filter(a => a.completed && a.status !== 'working' && a.status !== 'blocked').length
+  const need = state.agents.filter(needsAttention).length
+  const fresh = state.agents.filter(a => a.completed && a.status !== 'working' && !needsAttention(a)).length
   const n = need + fresh
   document.title = n ? `(${n}) Village` : 'Village'
 }
@@ -241,8 +263,11 @@ setInterval(() => {
 
 function renderSessions() {
   if (held(renderSessions)) return
-  const list = sorted()
-  setHTML($('#sessions'), list.length ? list.map(a => `
+  const all = sorted()
+  setHTML($('#session-chips'), all.length ? chipsHTML(all) : '')
+  const list = byStatus(all)
+  const label = (GROUPS.find(([k]) => k === statusFilter) || [])[1]
+  setHTML($('#sessions'), !list.length && all.length ? `<div class="empty">Nothing under ${esc(label)} right now.</div>` : list.length ? list.map(a => `
     <div class="card ${stClass(a)} ${a.pane === selected ? 'sel' : ''}" data-pane="${esc(a.pane)}">
       <div class="name">${esc(a.name)}</div>
       <div class="meta"><span class="st-${stClass(a)}">${statusWord(a)}</span> · ${fmtElapsed(now() - a.statusSince)} · ${esc(a.house)}</div>
@@ -251,10 +276,10 @@ function renderSessions() {
     </div>`).join('') : `<div class="empty">No agents yet. Start one from <b>+ New</b>, or run <code>claude</code> in a Herdr pane.</div>`)
 }
 
-// Agents in list order (needs you, working, completed, idle; newest change first),
-// narrowed by the List view's filter box
+// Agents in list order (needs attention, in progress, completed, idle; newest change
+// first), narrowed by the List view's filter box (the status chips apply on top)
 const sorted = () => [...state.agents].sort((a, b) => order(a) - order(b) || b.statusSince - a.statusSince)
-function listed() {
+function matching() {
   const q = $('#list-filter').value.trim().toLowerCase()
   if (!q) return sorted()
   const words = q.split(/\s+/)
@@ -268,12 +293,18 @@ function renderList() {
   if ($('#list').hidden || held(renderList)) return
   const el = $('#list-body')
   if (!state.agents.length) { $('#list-count').textContent = ''; setHTML(el, `<div class="empty">No agents yet. Start one from <b>+ New</b>.</div>`); return }
-  const shown = listed()
+  const found = matching()
+  setHTML($('#list-chips'), chipsHTML(found))
+  const shown = byStatus(found)
   $('#list-count').textContent = shown.length === state.agents.length ? '' : `${shown.length} of ${state.agents.length}`
-  if (!shown.length) { setHTML(el, `<div class="empty">Nothing matches “${esc($('#list-filter').value.trim())}”.</div>`); return }
-  // Grouped by what they need from you: needs you, working, unseen results, then idle
-  const groups = [['Needs you', 0], ['Working', 1], ['Completed', 2], ['Idle', 3]].map(([title, o]) => [title, o,
-    shown.filter(a => order(a) === o)])
+  const q = $('#list-filter').value.trim()
+  if (!shown.length) {
+    const label = (GROUPS.find(([k]) => k === statusFilter) || [])[1]
+    setHTML(el, `<div class="empty">${q ? `Nothing matches “${esc(q)}”` : 'Nothing'}${label ? ` under ${esc(label)}` : ''}.</div>`)
+    return
+  }
+  // Grouped by what they need from you: needs attention, in progress, unseen results, then idle
+  const groups = GROUPS.map(([k, title]) => [title, k, shown.filter(a => groupOf(a) === k)])
   const row = a => {
     const subs = a.subagents || []
     const bg = a.kind === 'background'
@@ -283,6 +314,7 @@ function renderList() {
     const headline = a.status === 'working' ? a.task || a.summary : a.summary || a.task
     const detail = a.status === 'working' ? (a.tool ? `using <b>${esc(a.tool)}</b>` : 'thinking…')
       : a.status === 'blocked' ? 'waiting for your reply'
+      : a.status === 'failed' ? (a.bgState === 'crashed' ? 'the session crashed. Open it to see what happened' : 'stopped with an error. Open it to see what happened')
       : a.completed && a.task && a.summary ? `asked: ${esc(a.task)}` : ''
     return `<div class="lv-row ${st} ${a.pane === selected ? 'sel' : ''}" data-pane="${esc(a.pane)}">
       <span class="lv-dot"></span>
@@ -301,7 +333,7 @@ function renderList() {
   setHTML(el, groups.filter(([, , l]) => l.length).map(([title, o, l]) => `
     <section class="lv-group">
       <div class="lv-head"><span class="caps">${title}</span><span class="badge">${l.length}</span>
-        ${o === 2 ? '<button class="btn small lv-seen" data-action="seen-all" title="Move these to Idle">Mark all seen</button>' : ''}</div>
+        ${o === 'completed' ? '<button class="btn small lv-seen" data-action="seen-all" title="Move these to Idle">Mark all seen</button>' : ''}</div>
       <div class="lv-rows">${l.map(row).join('')}</div>
     </section>`).join(''))
 }
@@ -440,6 +472,10 @@ $('#list').addEventListener('click', e => {
   const c = e.target.closest('[data-pane]'); if (c) select(c.dataset.pane)
 })
 $('#list-filter').addEventListener('input', () => renderList())
+for (const id of ['#list-chips', '#session-chips']) $(id).addEventListener('click', e => {
+  const c = e.target.closest('[data-status]')
+  if (c) setStatusFilter(c.dataset.status)
+})
 $('#tab-activity').addEventListener('click', e => { const c = e.target.closest('[data-pane]'); if (c && state.agents.some(a => a.pane === c.dataset.pane)) select(c.dataset.pane) })
 $('#new-house').addEventListener('change', updateCwdHint)
 
@@ -598,7 +634,7 @@ function showKeys() {
 $('#btn-keys').addEventListener('click', showKeys)
 $('#keys').addEventListener('click', () => { $('#keys').hidden = true })
 function step(dir) {
-  const list = $('#list').hidden ? sorted() : listed()
+  const list = byStatus($('#list').hidden ? sorted() : matching())
   if (!list.length) return
   const i = list.findIndex(a => a.pane === selected)
   const next = list[i < 0 ? 0 : (i + dir + list.length) % list.length]

@@ -203,7 +203,7 @@ test('list view: remembered, filterable, and keyboard driven', async () => {
     agent('A', 'Alpha', 'blocked', { summary: 'question' }), agent('B', 'Beta', 'working', { task: 'build the parser' }), agent('C', 'Cee', 'idle')] })
   await sleep(80)
   assert.equal(p.$('#list').hidden, false, 'list view restored')
-  assert.deepEqual([...p.w.document.querySelectorAll('.lv-group .caps')].map(e => e.textContent), ['Needs you', 'Working', 'Idle'])
+  assert.deepEqual([...p.w.document.querySelectorAll('.lv-group .caps')].map(e => e.textContent), ['Needs attention', 'In progress', 'Idle'])
   p.key('/')
   assert.equal(p.w.document.activeElement, p.$('#list-filter'))
   const f = p.$('#list-filter'); f.value = 'parser'; f.dispatchEvent(new p.w.Event('input', { bubbles: true }))
@@ -223,6 +223,47 @@ test('list view: remembered, filterable, and keyboard driven', async () => {
   p.key('e'); assert.ok(p.$('#app').classList.contains('expanded'))
   p.key('?'); assert.equal(p.$('#keys').hidden, false)
   p.key('x'); assert.equal(p.$('#keys').hidden, true)
+  p.close()
+})
+
+test('status groups and filter chips: needs attention, in progress, completed, idle', async () => {
+  const p = page({ storage: { view: 'list' }, agents: [
+    agent('A', 'Alpha', 'working', { task: 'build' }), agent('B', 'Beta', 'blocked', { summary: 'which one?' }),
+    agent('C', 'Cee', 'failed', { kind: 'background', bgState: 'crashed' }), agent('D', 'Dee', 'idle', { completed: true, summary: 'done d' }),
+    agent('E', 'Eee', 'idle')] })
+  await sleep(80)
+  const panes = sel => [...p.w.document.querySelectorAll(sel + ' [data-pane]')].map(e => e.dataset.pane)
+  const groups = () => [...p.w.document.querySelectorAll('.lv-group .caps')].map(e => e.textContent)
+  assert.deepEqual(groups(), ['Needs attention', 'In progress', 'Completed', 'Idle'])
+  assert.deepEqual(panes('#list-body'), ['B', 'C', 'A', 'D', 'E'], 'questions before failures')
+  assert.equal(p.$('#list-body [data-pane="C"] .lv-time span').textContent, 'crashed')
+  assert.ok(p.$('#list-body [data-pane="C"]').classList.contains('failed'))
+  const chips = [...p.w.document.querySelectorAll('#list-chips .chip')].map(c => c.textContent)
+  assert.deepEqual(chips, ['All5', 'Needs attention2', 'In progress1', 'Completed1', 'Idle1'])
+  assert.equal(p.w.document.title, '(3) Village', 'tab title counts the failed one too')
+
+  p.fire(p.$('#list-chips [data-status="progress"]'), 'click')
+  assert.deepEqual(panes('#list-body'), ['A'])
+  assert.deepEqual(panes('#sessions'), ['A'], 'the Sessions panel follows the same filter')
+  assert.ok(p.$('#session-chips [data-status="progress"]').classList.contains('on'))
+  assert.equal(JSON.parse(p.w.localStorage.getItem('village.statusFilter')), 'progress')
+
+  p.fire(p.$('#session-chips [data-status="attention"]'), 'click')
+  assert.deepEqual(panes('#sessions'), ['B', 'C'])
+  p.w.eval('select("B")'); await sleep(30)
+  p.key('ArrowDown'); await sleep(30); assert.equal(p.t.selected, 'C', 'arrows stay inside the filter')
+  p.key('ArrowDown'); await sleep(30); assert.equal(p.t.selected, 'B')
+
+  p.fire(p.$('#list-chips [data-status="attention"]'), 'click')
+  assert.equal(panes('#list-body').length, 5, 'clicking the active chip shows all again')
+  p.close()
+})
+
+test('a failed session raises an alert', async () => {
+  const p = page({ focused: false, storage: { alerts: true } }); await sleep(80)
+  p.srv.agents[0].status = 'failed'; p.srv.agents[0].bgState = 'failed'
+  await p.w.eval('refresh()')
+  assert.deepEqual(p.srv.notes.map(n => n.body), ['Alpha ran into a problem'])
   p.close()
 })
 
