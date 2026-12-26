@@ -93,8 +93,11 @@ function claudeSessions() {
   })
 }
 
+// working -> out working; blocked -> needs your reply; failed/crashed -> needs a look;
+// done/stopped -> idle (done ones show as completed)
 const sessionStatus = s => s.state === 'working' ? 'working' : s.state === 'blocked' ? 'blocked'
-  : s.state === 'done' ? 'idle' : s.status === 'busy' ? 'working' : 'idle'
+  : s.state === 'failed' || s.state === 'crashed' ? 'failed'
+  : s.state === 'done' || s.state === 'stopped' ? 'idle' : s.status === 'busy' ? 'working' : 'idle'
 
 // Herdr panes that look like Claude agents but are only views onto background
 // sessions: the `claude agents` dashboard, and `claude attach <id>` tabs (which the
@@ -458,6 +461,7 @@ async function pollOnce() {
       }
       else if (status === 'working') logActivity('working', agent, 'headed out to work')
       else if (status === 'blocked') logActivity('blocked', agent, 'needs your input')
+      else if (status === 'failed') logActivity('blocked', agent, agent.bgState === 'crashed' ? 'crashed' : 'ran into a problem')
       else logActivity('status', agent, `is ${status}`)
       tracked.set(pane, { status, since: now })
     }
@@ -476,7 +480,7 @@ async function pollOnce() {
     const slug = s.name || (t && t.title) || s.id
     track({
       pane: 'bg:' + s.id, bgId: s.id, slug, herdrName: null, kind: 'background', name: prettyName(slug),
-      status: sessionStatus(s), doneState: s.state === 'done', cwd: s.cwd, house: houseFor(s.cwd, slug), workspace: null, focused: false,
+      status: sessionStatus(s), bgState: s.state || null, doneState: s.state === 'done', cwd: s.cwd, house: houseFor(s.cwd, slug), workspace: null, focused: false,
       tool: null, stepCount: 0, statusSince: now,
       lastActivityAt: t ? t.lastActivityAt : null, model: t ? t.model : null,
       sessionId: s.sessionId, transcript: file, subagents: runningSubagents(file),

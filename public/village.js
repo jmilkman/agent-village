@@ -77,7 +77,7 @@ class Heap {
 const MINI_SCALE = 0.55
 const MINI_OFFSETS = [[-12, 2], [12, 2], [-21, 3], [21, 3], [-7, 8], [7, 8], [0, 10], [-16, 9], [16, 9]]
 const isOut = a => a.status === 'working'      // out in the pen, working
-const isWaiting = a => a.status === 'blocked'  // needs you: queues up beside Me
+const isWaiting = a => a.status === 'blocked' || a.status === 'failed'  // needs you (a question, or it failed): queues up beside Me
 const isFresh = a => !!a.completed && !isOut(a) && !isWaiting(a)  // finished, and you haven't looked yet
 // "!" colour by how long a slime has been waiting for you
 const waitColor = ms => ms < 60e3 ? '#f5c542' : ms < 300e3 ? '#f08a24' : '#e5484d'
@@ -1183,10 +1183,10 @@ export class Village {
       const name = a.name.length > 26 ? a.name.slice(0, 25) + '…' : a.name
       const el = fmtElapsed(now - a.statusSince)
       const helpers = (a.subagents || []).length
-      let sub = a.status === 'blocked' ? `needs you · ${el}` : a.status === 'working' ? (a.tool ? `${el} · using ${a.tool}` : `working · ${el}`) : isFresh(a) ? `completed · ${el}` : `idle at home · ${el}`
+      let sub = a.status === 'blocked' ? `needs you · ${el}` : a.status === 'failed' ? `${a.bgState === 'crashed' ? 'crashed' : 'failed'} · ${el}` : a.status === 'working' ? (a.tool ? `${el} · using ${a.tool}` : `in progress · ${el}`) : isFresh(a) ? `completed · ${el}` : `idle at home · ${el}`
       if (helpers) sub = `${sub.length > 30 ? sub.slice(0, 29) + '…' : sub} · +${helpers} helper${helpers === 1 ? '' : 's'}`
       const [ax, ay] = this.toScreen(s.x, s.y - 24)
-      const opts = sel ? { border: '#ffffff', borderW: 2 } : a.status === 'blocked' ? { border: '#ff6b5b', borderW: 2 } : {}
+      const opts = sel ? { border: '#ffffff', borderW: 2 } : isWaiting(a) ? { border: '#ff6b5b', borderW: 2 } : {}
       this.box(g, ax, ay - 2, [name, sub.length > 44 ? sub.slice(0, 43) + '…' : sub], opts)
     }
     // a hovered subagent: what it's doing

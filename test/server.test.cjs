@@ -184,6 +184,24 @@ test('a source failing for a poll keeps its agents instead of them leaving and r
   assert.equal(state().activity.length, activityBefore, 'no "left"/"joined" noise')
 })
 
+test('background session states: failed and crashed need attention, stopped is idle, done is completed', async () => {
+  const dir = path.join(TMP, 'states'); fs.mkdirSync(dir)
+  const states = ['working', 'blocked', 'failed', 'crashed', 'stopped', 'done']
+  states.forEach(st => transcript(dir, 'st-' + st, 60e3, 'reply ' + st))
+  write('sessions.json', states.map(st => ({ id: st, sessionId: 'st-' + st, name: 'state-' + st, cwd: dir, state: st })))
+  write('herdr.json', []); write('pids.json', {})
+  await village.pollOnce()
+  const got = Object.fromEntries(states.map(st => { const a = byPane('bg:' + st); return [st, [a.status, a.bgState, !!a.completed]] }))
+  assert.deepEqual(got, {
+    working: ['working', 'working', false], blocked: ['blocked', 'blocked', false],
+    failed: ['failed', 'failed', false], crashed: ['failed', 'crashed', false],
+    stopped: ['idle', 'stopped', true], done: ['idle', 'done', true],
+  })
+  write('sessions.json', states.map(st => ({ id: st, sessionId: 'st-' + st, name: 'state-' + st, cwd: dir, state: st === 'working' ? 'crashed' : st })))
+  await village.pollOnce()
+  assert.ok(state().activity.some(e => e.pane === 'bg:working' && e.text === 'crashed'), 'a crash shows in the activity feed')
+})
+
 test("a new herdr agent doesn't take an older session's transcript", async () => {
   const dir = path.join(TMP, 'fresh'); fs.mkdirSync(dir)
   transcript(dir, 'old-session', 24 * 3600e3, 'an old answer')
